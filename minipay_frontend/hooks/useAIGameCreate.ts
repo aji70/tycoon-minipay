@@ -12,9 +12,8 @@ import { resolveChainForBackend } from "@/lib/utils/chain";
 import { generateGameCode } from "@/lib/utils/games";
 import { apiClient } from "@/lib/api";
 import {
-  canCreateWithoutGoodDollar,
+  ensureGoodDollarForPlay,
   extractGoodDollarVerify,
-  promptGoodDollarVerify,
 } from "@/lib/goodDollarVerifyPrompt";
 import { walletAuthParams } from "@/lib/walletSession";
 import {
@@ -225,6 +224,7 @@ export function useAIGameCreate(options?: UseAIGameCreateOptions) {
         enabled?: boolean;
         verified?: boolean;
         play_gate_exempt?: boolean;
+        play_open_to_all?: boolean;
         verifyUrl?: string;
         message?: string;
       }>("gooddollar/status", walletAuthParams(address, "CELO"));
@@ -234,21 +234,16 @@ export function useAIGameCreate(options?: UseAIGameCreateOptions) {
             enabled?: boolean;
             verified?: boolean;
             play_gate_exempt?: boolean;
+            play_open_to_all?: boolean;
             verifyUrl?: string;
             message?: string;
           };
         }
       )?.data;
-      if (!canCreateWithoutGoodDollar(gd)) {
-        promptGoodDollarVerify({
-          verifyUrl: gd?.verifyUrl || "https://goodid.gooddollar.org/",
-          message: gd?.message || "Verify your humanity with GoodDollar to play.",
-        });
-        return;
-      }
+      if (!(await ensureGoodDollarForPlay(gd))) return;
     } catch (gdErr: unknown) {
       if (extractGoodDollarVerify(gdErr)) return;
-      // If status can't be loaded, continue — POST /games still enforces the gate.
+      // If status can't be loaded, continue — POST /games still enforces when gate is on.
     }
 
     try {

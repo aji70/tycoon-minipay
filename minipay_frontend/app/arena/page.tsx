@@ -12,9 +12,8 @@ import { getGuestUserPlayAddress, isMiniPayEmbeddedWallet } from "@/lib/minipayG
 import { walletAuthParams } from "@/lib/walletSession";
 import { createSignedArenaAgentLobby } from "@/lib/createSignedArenaAgentLobby";
 import {
-  canCreateWithoutGoodDollar,
+  ensureGoodDollarForPlay,
   extractGoodDollarVerify,
-  promptGoodDollarVerify,
 } from "@/lib/goodDollarVerifyPrompt";
 import { ApiResponse } from "@/types/api";
 import styles from "./arena.module.css";
@@ -625,8 +624,9 @@ export default function ArenaPage() {
   };
 
   /**
-   * Same G$ Identity pre-check as Challenge AI — block Arena before the user spends CELO on createGame.
-   * Returns false if the Verify modal was shown (caller should abort).
+   * G$ Identity pre-check before Arena create.
+   * Hard gate → required Verify modal.
+   * Gate open + unverified → Verify now / Verify later suggestion.
    */
   const ensureGoodDollarVerifiedForArena = useCallback(async (): Promise<boolean> => {
     const playAddr =
@@ -637,6 +637,7 @@ export default function ArenaPage() {
         enabled?: boolean;
         verified?: boolean;
         play_gate_exempt?: boolean;
+        play_open_to_all?: boolean;
         verifyUrl?: string;
         message?: string;
       }>("gooddollar/status", walletAuthParams(playAddr, "CELO"));
@@ -646,22 +647,16 @@ export default function ArenaPage() {
             enabled?: boolean;
             verified?: boolean;
             play_gate_exempt?: boolean;
+            play_open_to_all?: boolean;
             verifyUrl?: string;
             message?: string;
           };
         }
       )?.data;
-      if (!canCreateWithoutGoodDollar(gd)) {
-        promptGoodDollarVerify({
-          verifyUrl: gd?.verifyUrl || "https://goodid.gooddollar.org/",
-          message: gd?.message || "Verify your humanity with GoodDollar to play.",
-        });
-        return false;
-      }
-      return true;
+      return ensureGoodDollarForPlay(gd);
     } catch (gdErr: unknown) {
       if (extractGoodDollarVerify(gdErr)) return false;
-      // Status unreachable — backend still enforces on /arena/start-*.
+      // Status unreachable — backend still enforces when gate is on.
       return true;
     }
   }, [guestUser, walletAddress, walletParams?.address]);

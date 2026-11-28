@@ -23,9 +23,8 @@ import { generateGameCode } from "@/lib/utils/games";
 import { GamePieces } from "@/lib/constants/games";
 import { apiClient } from "@/lib/api";
 import {
-  canCreateWithoutGoodDollar,
+  ensureGoodDollarForPlay,
   extractGoodDollarVerify,
-  promptGoodDollarVerify,
 } from "@/lib/goodDollarVerifyPrompt";
 import { walletAuthParams } from "@/lib/walletSession";
 import Erc20Abi from "@/context/abi/ERC20abi.json";
@@ -384,6 +383,7 @@ export default function CreateGameMobile({
             enabled?: boolean;
             verified?: boolean;
             play_gate_exempt?: boolean;
+            play_open_to_all?: boolean;
             verifyUrl?: string;
             message?: string;
           }>("gooddollar/status", walletAuthParams(address, "CELO"));
@@ -393,17 +393,14 @@ export default function CreateGameMobile({
                 enabled?: boolean;
                 verified?: boolean;
                 play_gate_exempt?: boolean;
+                play_open_to_all?: boolean;
                 verifyUrl?: string;
                 message?: string;
               };
             }
           )?.data;
-          if (!canCreateWithoutGoodDollar(gd)) {
+          if (!(await ensureGoodDollarForPlay(gd))) {
             toast.dismiss(toastId);
-            promptGoodDollarVerify({
-              verifyUrl: gd?.verifyUrl || "https://goodid.gooddollar.org/",
-              message: gd?.message || "Verify your humanity with GoodDollar to play.",
-            });
             setIsStarting(false);
             return;
           }
