@@ -6,9 +6,12 @@ import { apiClient, ApiError } from "@/lib/api";
 import {
   Activity,
   Bot,
+  Coins,
   Gamepad2,
   Loader2,
   RefreshCw,
+  ShieldCheck,
+  ShoppingBag,
   Users,
   Zap,
   type LucideIcon,
@@ -46,14 +49,24 @@ type Headline = {
   trends?: Trends;
 };
 
+type GoodDollarStats = {
+  verifiedPlayers?: number;
+  fvStartedPlayers?: number;
+  verifiedTycBonusClaims?: number;
+  verifiedTycBonusClaimers?: number;
+  shopPurchases?: number;
+  shopBuyers?: number;
+};
+
 type MinipayStatsData = {
-  headline?: Headline & { onchainRevenueUsd?: number };
+  headline?: Headline & { onchainRevenueUsd?: number; gooddollarVerifiedPlayers?: number };
   users?: {
     registeredSinceCutoff?: number;
     distinctHumanPlayers?: number;
     distinctPlayers?: number;
   };
   transactions?: { total?: number };
+  gooddollar?: GoodDollarStats;
   minipayGames?: { total?: number; createdToday?: number; createdThisWeek?: number };
   gamesOverTime?: { date: string; started?: number }[];
   usersOverTime?: SeriesPoint[];
@@ -466,6 +479,55 @@ export default function PublicStatsPage() {
                 delta={<span className="text-[11px] text-[#5d8589]">Accounts active today</span>}
               />
             </div>
+
+            {data?.gooddollar ? (
+              <div className="space-y-3 pt-2">
+                <div>
+                  <p className="font-orbitron text-[11px] uppercase tracking-[0.2em] text-emerald-400/80">
+                    GoodDollar
+                  </p>
+                  <p className="mt-1 text-sm text-[#7aa8ad]">
+                    Verified players and in-app G$ economy signals (TYC citizen bonus + shop spend).
+                  </p>
+                </div>
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  <StatCard
+                    label="G$ verified players"
+                    rawValue={data.gooddollar.verifiedPlayers ?? 0}
+                    icon={ShieldCheck}
+                    delta={
+                      <span className="text-[11px] text-[#5d8589]">
+                        First seen verified in Tycoon
+                        {data.gooddollar.fvStartedPlayers != null
+                          ? ` · ${formatInt(data.gooddollar.fvStartedPlayers)} started FV in-app`
+                          : ""}
+                      </span>
+                    }
+                  />
+                  <StatCard
+                    label="Verified TYC bonus claims"
+                    rawValue={data.gooddollar.verifiedTycBonusClaims ?? 0}
+                    icon={Coins}
+                    delta={
+                      <span className="text-[11px] text-[#5d8589]">
+                        {formatInt(data.gooddollar.verifiedTycBonusClaimers ?? 0)} unique claimers
+                      </span>
+                    }
+                  />
+                  <StatCard
+                    label="G$ shop purchases"
+                    rawValue={data.gooddollar.shopPurchases ?? 0}
+                    icon={ShoppingBag}
+                    delta={
+                      <span className="text-[11px] text-[#5d8589]">
+                        {formatInt(data.gooddollar.shopBuyers ?? 0)} buyers · Pay with G$
+                      </span>
+                    }
+                  />
+                </div>
+              </div>
+            ) : null}
+
             {(platform?.generatedAt || data?.generatedAt) ? (
               <p className="pt-2 text-[11px] text-[#5d8589]">
                 Generated{" "}
